@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>عيادة الدكتور كنان المرسومي</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+<style>
+:root{
+--main:#5b3cc4;
+--dark:#452ea3;
+--light:#f4f6fb;
+--green:#28a745;
+--field:#f2f2f5;
+--border:#dcdce3;
+}
+body{
+margin:0;
+font-family:Cairo,Arial;
+background:var(--light);
+direction:rtl;
+}
+.header{
+background:linear-gradient(90deg,var(--main),var(--dark));
+color:white;
+padding:14px;
+text-align:center;
+font-size:18px;
+}
+.content{
+padding:12px;
+padding-bottom:80px;
+}
+.card{
+background:white;
+border-radius:16px;
+padding:14px;
+margin-bottom:12px;
+box-shadow:0 2px 6px rgba(0,0,0,0.05);
+}
+.field{
+background:var(--field);
+border:1px solid var(--border);
+border-radius:14px;
+padding:10px;
+margin-top:6px;
+margin-bottom:8px;
+}
+.field input,.field select{
+width:100%;
+border:none;
+background:transparent;
+font-size:15px;
+outline:none;
+}
+.search-box{
+background:var(--field);
+border:1px solid var(--border);
+border-radius:14px;
+padding:10px;
+margin-bottom:10px;
+}
+.search-box input{
+width:100%;
+border:none;
+background:transparent;
+font-size:15px;
+outline:none;
+}
+.btn{
+width:100%;
+padding:13px;
+border:none;
+border-radius:14px;
+background:linear-gradient(90deg,var(--main),var(--dark));
+color:white;
+font-size:16px;
+margin-top:10px;
+}
+.table-box{
+background:white;
+border-radius:16px;
+overflow:hidden;
+}
+table{
+width:100%;
+border-collapse:collapse;
+font-size:13px;
+}
+thead{
+background:linear-gradient(90deg,var(--main),var(--dark));
+color:white;
+}
+th,td{
+padding:10px;
+text-align:center;
+border-bottom:1px solid #eee;
+}
+.check{
+color:var(--green);
+font-size:18px;
+}
+.del{
+background:var(--main);
+color:white;
+border:none;
+border-radius:10px;
+padding:6px 10px;
+}
+.footer{
+position:fixed;
+bottom:0;
+left:0;
+right:0;
+background:white;
+display:flex;
+gap:6px;
+padding:8px;
+box-shadow:0 -2px 10px rgba(0,0,0,0.1);
+}
+.footer button{
+flex:1;
+border-radius:14px;
+padding:12px;
+border:none;
+background:linear-gradient(90deg,var(--main),var(--dark));
+color:white;
+}
+.popup{
+display:none;
+position:fixed;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+background:white;
+padding:20px;
+border-radius:16px;
+box-shadow:0 5px 20px rgba(0,0,0,0.2);
+z-index:9999;
+text-align:center;
+width:250px;
+}
+.popup-title{
+font-size:16px;
+margin-bottom:10px;
+}
+.popup-count{
+font-size:22px;
+font-weight:bold;
+color:var(--main);
+}
+</style>
+</head>
+<body>
+
+<div class="header">عيادة الدكتور كنان المرسومي</div>
+
+<div class="content">
+
+<div class="card">
+<label>اسم المريض</label>
+<div class="field"><input id="name"></div>
+
+<label>رقم الهاتف</label>
+<div class="field"><input id="phone" type="tel" inputmode="numeric"></div>
+
+
+<label>الجنس</label>
+<div class="field">
+<select id="gender">
+<option value="male">ذكر</option>
+<option value="female">أنثى</option>
+</select>
+</div>
+
+<label>الوقت</label>
+<div class="field">
+<select id="time"></select>
+</div>
+
+<label>التاريخ</label>
+<div class="field">
+<input type="date" id="date"></div>
+
+<button class="btn" onclick="addPatient()">إضافة المريض</button>
+</div>
+
+<div class="card">
+
+<div class="search-box">
+<input id="search" placeholder="بحث عن اسم المريض" onkeyup="render()">
+</div>
+
+<div class="table-box">
+<table>
+<thead>
+<tr>
+<th>✓</th>
+<th>#</th>
+<th>الاسم</th>
+<th>الهاتف</th>
+<th>الوقت</th>
+<th>X</th>
+</tr>
+</thead>
+<tbody id="tbody"></tbody>
+</table>
+</div>
+
+</div>
+
+</div>
+
+<div class="footer">
+<button onclick="sendReminders()">إرسال التذكير</button>
+<button onclick="exportPDF()">PDF</button>
+
+</div>
+
+<div id="popup" class="popup">
+<div class="popup-title">جاري إرسال التذكير</div>
+<div id="popupCount" class="popup-count">0</div>
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";
+import { getDatabase, ref, set, get }
+from "https://www.gstatic.com/firebasejs/12.9.0/firebase-database.js";
+
+const firebaseConfig={
+apiKey:"AIzaSyBiZNCW7sWtYKygO8nG275Eo3edTFBp7Aw",
+authDomain:"clinickenan.firebaseapp.com",
+databaseURL:"https://clinickenan-default-rtdb.europe-west1.firebasedatabase.app",
+projectId:"clinickenan",
+storageBucket:"clinickenan.firebasestorage.app",
+messagingSenderId:"73288080524",
+appId:"1:73288080524:web:9861e1897b61064cb16fa9"
+};
+
+const app=initializeApp(firebaseConfig);
+const db=getDatabase(app);
+
+let selectedDate = localStorage.getItem("clinic_selected_date") || new Date().toLocaleDateString('en-CA');
+
+const dateInput=document.getElementById("date");
+dateInput.value=selectedDate;
+
+// FIX: reload patients when date changes
+dateInput.onchange=function(){
+selectedDate=this.value;
+localStorage.setItem("clinic_selected_date", selectedDate);
+
+function updateTimes(){
+
+const day = new Date(selectedDate).getDay();
+const timeSelect=document.getElementById("time");
+timeSelect.innerHTML="";
+
+let times=[];
+
+if(day===6){
+times=[
+"7 - 8 صباحاً",
+"9 - 10 صباحاً",
+"11 - 12 ظهراً",
+"1 - 2 ظهراً",
+"3 - 4 ظهراً"
+];
+}else{
+times=[
+"9 - 10 صباحاً",
+"11 - 12 ظهراً",
+"1 - 2 ظهراً",
+"3 - 4 ظهراً",
+"5 - 6 مساءً"
+];
+}
+
+times.forEach(t=>{
+let option=document.createElement("option");
+option.textContent=t;
+timeSelect.appendChild(option);
+});
+
+}
+
+updateTimes();
+
+updateTimes();
+render();
+}
+
+
+
+// ===== PHONE AUTO NORMALIZE (ADDED ONLY THIS BLOCK) =====
+const phoneField = document.getElementById("phone");
+
+function normalizePhone(value){
+let digits = value.replace(/\D/g,'');
+
+if(digits.startsWith("0")){
+digits = "964" + digits.substring(1);
+}
+
+if(digits.startsWith("9640")){
+digits = "964" + digits.substring(4);
+}
+
+return digits;
+}
+
+phoneField.addEventListener("input",function(){
+this.value = normalizePhone(this.value);
+});
+
+phoneField.addEventListener("paste",function(){
+setTimeout(()=>{
+this.value = normalizePhone(this.value);
+},0);
+});
+// ===== END PHONE BLOCK =====
+
+
+
+function getDayLabel(dateStr){
+const today = new Date().toLocaleDateString('en-CA');
+const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString('en-CA');
+
+if(dateStr === today) return "**الــــيــــوم**";
+if(dateStr === tomorrow) return "**غــــــدًا**";
+return getArabicDay(dateStr);
+}
+
+function getArabicDay(dateStr){
+const days=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+return days[new Date(dateStr).getDay()];
+}
+
+async function getPatients(){
+const snap=await get(ref(db,"appointments/"+selectedDate));
+return snap.exists()?snap.val():[];
+}
+
+async function savePatients(list){
+await set(ref(db,"appointments/"+selectedDate),list);
+}
+
+window.addPatient=async function(){
+
+let name=document.getElementById("name").value.trim();
+let phoneInput=document.getElementById("phone").value.trim();
+let time=document.getElementById("time").value;
+let gender=document.getElementById("gender").value;
+
+if(name==="" || phoneInput===""){
+alert("يرجى إدخال اسم المريض ورقم الهاتف");
+return;
+}
+
+let phone = normalizePhone(phoneInput);
+
+let list=await getPatients();
+
+
+let males=list.filter(p=>p.time===time && p.gender==="male").length;
+let females=list.filter(p=>p.time===time && p.gender==="female").length;
+
+if(gender==="male" && males>=10){
+alert("هذا الوقت ممتلئ للذكور (10)");
+return;
+}
+
+if(gender==="female" && females>=10){
+alert("هذا الوقت ممتلئ للإناث (10)");
+return;
+}
+
+
+list.push({name,phone,time,gender,reminded:false});
+
+await savePatients(list);
+
+// clear fields automatically
+document.getElementById("name").value="";
+document.getElementById("phone").value="";
+document.getElementById("name").focus();
+
+
+function updateTimes(){
+
+const day = new Date(selectedDate).getDay();
+const timeSelect=document.getElementById("time");
+timeSelect.innerHTML="";
+
+let times=[];
+
+if(day===6){
+times=[
+"7 - 8 صباحاً",
+"9 - 10 صباحاً",
+"11 - 12 ظهراً",
+"1 - 2 ظهراً",
+"3 - 4 ظهراً"
+];
+}else{
+times=[
+"9 - 10 صباحاً",
+"11 - 12 ظهراً",
+"1 - 2 ظهراً",
+"3 - 4 ظهراً",
+"5 - 6 مساءً"
+];
+}
+
+times.forEach(t=>{
+let option=document.createElement("option");
+option.textContent=t;
+timeSelect.appendChild(option);
+});
+
+}
+
+updateTimes();
+
+updateTimes();
+render();
+}
+
+window.removePatient=async function(i){
+
+let list=await getPatients();
+
+list.splice(i,1);
+
+await savePatients(list);
+
+
+function updateTimes(){
+
+const day = new Date(selectedDate).getDay();
+const timeSelect=document.getElementById("time");
+timeSelect.innerHTML="";
+
+let times=[];
+
+if(day===6){
+times=[
+"7 - 8 صباحاً",
+"9 - 10 صباحاً",
+"11 - 12 ظهراً",
+"1 - 2 ظهراً",
+"3 - 4 ظهراً"
+];
+}else{
+times=[
+"9 - 10 صباحاً",
+"11 - 12 ظهراً",
+"1 - 2 ظهراً",
+"3 - 4 ظهراً",
+"5 - 6 مساءً"
+];
+}
+
+times.forEach(t=>{
+let option=document.createElement("option");
+option.textContent=t;
+timeSelect.appendChild(option);
+});
+
+}
+
+updateTimes();
+
+updateTimes();
+render();
+}
+
+window.render=async function(){
+
+let list=await getPatients();
+
+let search=document.getElementById("search").value.toLowerCase();
+
+let tbody=document.getElementById("tbody");
+
+tbody.innerHTML="";
+
+list.forEach((p,i)=>{
+
+if(search && !p.name.toLowerCase().includes(search)) return;
+
+let check=p.reminded?"✔":"";
+
+tbody.innerHTML+=`
+<tr>
+<td class="check">${check}</td>
+<td>${i+1}</td>
+<td>${p.name}</td>
+<td>${p.phone}</td>
+<td>${p.time}</td>
+<td><button class="del" onclick="removePatient(${i})">X</button></td>
+</tr>`;
+
+});
+
+}
+
+window.sendReminders=async function(){
+
+let popup=document.getElementById("popup");
+let popupCount=document.getElementById("popupCount");
+
+popup.style.display="block";
+
+let list=await getPatients();
+
+let count=0;
+
+for(let p of list){
+
+if(p.reminded) continue;
+
+await fetch("https://api.ultramsg.com/instance162871/messages/chat",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+token:"qubn44zn5u7lf12e",
+to:p.phone,
+body:`السلام عليكم ${p.name} 🌷
+
+نذكّركم بموعدكم في عيادة الدكتور كنان المرسومي
+${getDayLabel(selectedDate)}
+
+🔢 تسلسلكم هو: (${list.indexOf(p)+1})
+
+⏰ وقت حضوركم المحدد:
+من (${p.time})
+
+🔴 الالتزام بالوقت المذكور أعلاه ضروري جدًا.
+🔴 الحضور يكون قبل الموعد بـ 10 دقائق فقط.
+🔴 لا يمكن استقبال المراجعين قبل الوقت المحدد بمدة طويلة.
+🔴 في حال التأخر، سيتم الاستقبال حسب أسبقية الحضور دون استثناء.
+
+نرجو تعاونكم معنا لضمان انسيابية العمل وراحة جميع المراجعين.
+
+📍 العنوان: بغداد – ساحة بيروت – داخل فرع صيدلية تاج العافية
+📍 الموقع على تطبيق Waze:
+https://waze.com/ul/hsvztfb7v3
+
+📞 07723617363
+
+مع تمنياتنا لكم بدوام الصحة والعافية 🌷
+عيادة الدكتور كنان المرسومي`
+})
+});
+
+p.reminded=true;
+
+count++;
+
+let start=Math.max(1,count-49);
+
+popupCount.innerText=start+" إلى "+count;
+
+await new Promise(r=>setTimeout(r,400));
+
+}
+
+await savePatients(list);
+
+setTimeout(()=>{
+popup.style.display="none";
+alert("تم إرسال "+count+" تذكير");
+},500);
+
+}
+
+window.exportPDF=async function(){
+
+let list=await getPatients();
+
+if(list.length===0){
+alert("لا يوجد مرضى اليوم");
+return;
+}
+
+let htmlContent=`
+<div style="direction:rtl;font-family:Cairo;padding:20px">
+
+<h2 style="text-align:center">
+عيادة الدكتور كنان المرسومي
+</h2>
+
+<h3 style="text-align:center">
+قائمة مرضى يوم ${getArabicDay(selectedDate)} - ${selectedDate}
+</h3>
+
+<table border="1" style="width:100%;border-collapse:collapse;text-align:center;font-size:14px">
+<thead>
+<tr>
+<th style="width:60px">المربع</th>
+<th style="width:80px">التسلسل</th>
+<th>اسم المريض</th>
+<th style="width:140px">الوقت</th>
+</tr>
+</thead>
+<tbody>
+`;
+
+list.forEach((p,i)=>{
+htmlContent+=`
+<tr>
+<td style="height:35px;font-size:18px">□</td>
+<td>${i+1}</td>
+<td>${p.name}</td>
+<td>${p.time}</td>
+</tr>
+`;
+});
+
+htmlContent+=`
+</tbody>
+</table>
+</div>
+`;
+
+let win=window.open("","_blank");
+win.document.write(htmlContent);
+win.document.close();
+
+setTimeout(()=>{
+html2pdf().from(win.document.body).save("ClinicKenan_"+selectedDate+".pdf");
+},500);
+
+}
+
+
+
+function updateTimes(){
+
+const day = new Date(selectedDate).getDay();
+const timeSelect=document.getElementById("time");
+timeSelect.innerHTML="";
+
+let times=[];
+
+if(day===6){
+times=[
+"7 - 8 صباحاً",
+"9 - 10 صباحاً",
+"11 - 12 ظهراً",
+"1 - 2 ظهراً",
+"3 - 4 ظهراً"
+];
+}else{
+times=[
+"9 - 10 صباحاً",
+"11 - 12 ظهراً",
+"1 - 2 ظهراً",
+"3 - 4 ظهراً",
+"5 - 6 مساءً"
+];
+}
+
+times.forEach(t=>{
+let option=document.createElement("option");
+option.textContent=t;
+timeSelect.appendChild(option);
+});
+
+}
+
+updateTimes();
+
+updateTimes();
+render();
+
+
+</script>
+
+</body>
+</html>
